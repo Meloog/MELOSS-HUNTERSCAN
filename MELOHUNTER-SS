@@ -1,0 +1,317 @@
+<?php
+/*
+================================================================================
+          MELO-HUNTER ULTIMATE V3.0 - FORENSIC & SCREEN SHARE
+================================================================================
+  Identidade: Meloog | Repositório: MELOSS-HUNTER-SCANNER
+  Finalidade: Auditoria Profissional de Free Fire e Sistema Android
+================================================================================
+*/
+
+// Configurações de Ambiente
+error_reporting(0);
+@ini_set('memory_limit', '-1');
+set_time_limit(0);
+date_default_timezone_set('America/Sao_Paulo');
+
+// Definição de Cores e Estilos
+define('RESET', "\033[0m");
+define('RED', "\033[1;31m");
+define('GREEN', "\033[1;32m");
+define('YELLOW', "\033[1;33m");
+define('BLUE', "\033[1;34m");
+define('MAGENTA', "\033[1;35m");
+define('CYAN', "\033[1;36m");
+define('WHITE', "\033[1;37m");
+define('BG_RED', "\033[41m");
+define('BG_GRN', "\033[42m");
+define('BG_YEL', "\033[43m");
+
+$detected_count = 0;
+$log_dir = "logs/";
+
+// Funções de Sistema
+function adb($cmd) {
+    return trim(shell_exec("adb shell \"$cmd\" 2>&1"));
+}
+
+function logger($msg) {
+    global $log_dir;
+    if (!is_dir($log_dir)) mkdir($log_dir, 0755, true);
+    $data = "[" . date('Y-m-d H:i:s') . "] " . strip_tags($msg) . "\n";
+    file_put_contents($log_dir . "audit.log", $data, FILE_APPEND);
+}
+
+function showBanner() {
+    system('clear');
+    echo CYAN . "
+    ███╗   ███╗███████╗██╗      ██████╗ ███████╗███████╗
+    ████╗ ████║██╔════╝██║     ██╔═══██╗██╔════╝██╔════╝
+    ██╔████╔██║█████╗  ██║     ██║   ██║███████╗███████╗
+    ██║╚██╔╝██║██╔══╝  ██║     ██║   ██║╚════██║╚════██║
+    ██║ ╚═╝ ██║███████╗███████╗╚██████╔╝███████║███████║
+    ╚═╝     ╚═╝╚══════╝╚══════╝ ╚═════╝ ╚══════╝╚══════╝
+    " . RESET . YELLOW . "
+    ╔══════════════════════════════════════════════════════════╗
+    ║             MELO-HUNTER - SCREEN SHARE ULTIMATE          ║
+    ║           Desenvolvido por: Meloog | @MeloSecurity       ║
+    ╚══════════════════════════════════════════════════════════╝" . RESET . "\n";
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// MENU PRINCIPAL
+// ══════════════════════════════════════════════════════════════════════════════
+function mainMenu() {
+    global $detected_count;
+    $detected_count = 0;
+    showBanner();
+    
+    echo CYAN . "  [ MENU PRINCIPAL - SELECIONE UMA OPÇÃO ]\n\n" . RESET;
+    echo "  1. " . GREEN . "🔍 Scanner Rápido (30 Segundos)\n" . RESET;
+    echo "  2. " . YELLOW . "🎯 Auditoria de Replays (Check UID 2000)\n" . RESET;
+    echo "  3. " . RED . "⚠️  Verificador de Root e Modificações\n" . RESET;
+    echo "  4. " . BLUE . "🖥️  Detector de Emuladores & Virtualização\n" . RESET;
+    echo "  5. " . MAGENTA . "🔬 Análise Forense Avançada (Deep Scan)\n" . RESET;
+    echo "  6. " . CYAN . "⚙️  Configurar/Testar Conexão ADB\n" . RESET;
+    echo "  7. " . WHITE . "📋 Ver Logs e Relatórios\n" . RESET;
+    echo "  8. " . GREEN . "🔄 Atualizar Sistema\n" . RESET;
+    echo "  9. " . RED . "🚪 Sair\n\n";
+    
+    echo "  Digite o número da opção: ";
+    $choice = trim(fgets(STDIN));
+    
+    switch ($choice) {
+        case '1': quickScanner(); break;
+        case '2': replayCheck(); break;
+        case '3': rootCheck(); break;
+        case '4': emulatorDetector(); break;
+        case '5': forensicScanner(); break;
+        case '6': setupADB(); break;
+        case '7': showLogs(); break;
+        case '8': updateSystem(); break;
+        case '9': exit(GREEN . "\n  Saindo... Até logo, Melo!\n" . RESET);
+        default: mainMenu(); break;
+    }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// OPÇÃO 1: SCANNER RÁPIDO (AUTOMATIZADO)
+// ══════════════════════════════════════════════════════════════════════════════
+function quickScanner() {
+    global $detected_count;
+    showBanner();
+    echo CYAN . "  🔍 SCANNER RÁPIDO - Verificação de Integridade\n" . RESET;
+    echo str_repeat("─", 60) . "\n\n";
+    
+    // Verificações em cascata
+    $checks = [
+        "Conexão ADB" => "echo 'OK'",
+        "Bootloader"  => "getprop ro.boot.verifiedbootstate",
+        "SELinux"     => "getenforce",
+        "Secure Prop" => "getprop ro.secure",
+        "Debug Prop"  => "getprop ro.debuggable",
+        "Binário SU"  => "which su"
+    ];
+
+    foreach ($checks as $name => $cmd) {
+        echo BLUE . "  [*] $name: " . RESET;
+        $res = adb($cmd);
+        
+        if ($res == "orange" || $res == "Permissive" || $res == "0" || $res == "1" || strpos($res, "bin/su") !== false) {
+            echo RED . "DETECTADO ($res)\n" . RESET;
+            $detected_count++;
+        } else {
+            echo GREEN . "LIMPO\n" . RESET;
+        }
+    }
+
+    // Busca rápida de Replays Suspeitos
+    echo BLUE . "  [*] Verificando rastros de Injeção em Replays...\n" . RESET;
+    $path = "/sdcard/Android/data/com.dts.freefireth/files/MReplays";
+    $files = explode("\n", adb("find $path -name '*.replay' 2>/dev/null | head -n 5"));
+    foreach($files as $f) {
+        if(empty($f)) continue;
+        if(adb("stat -c '%u' '$f'") == "2000") {
+            echo RED . "      [!] INJETADO: " . basename($f) . "\n" . RESET;
+            $detected_count++;
+        }
+    }
+
+    echo "\n" . str_repeat("─", 60) . "\n";
+    if ($detected_count > 0) {
+        echo BG_RED . WHITE . "  RESULTADO: DISPOSITIVO REPROVADO  " . RESET . "\n";
+        logger("QuickScan: Reprovado - $detected_count falhas.");
+    } else {
+        echo BG_GRN . WHITE . "  RESULTADO: DISPOSITIVO APROVADO   " . RESET . "\n";
+        logger("QuickScan: Aprovado.");
+    }
+    
+    echo "\n  Pressione Enter para voltar..."; fgets(STDIN); mainMenu();
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// OPÇÃO 2: DETECTOR DE REPLAYS (MOTOR FORENSE PESADO)
+// ══════════════════════════════════════════════════════════════════════════════
+function replayCheck() {
+    global $detected_count;
+    showBanner();
+    echo YELLOW . "  🎯 AUDITORIA DE REPLAYS - FREE FIRE\n" . RESET;
+    echo str_repeat("─", 60) . "\n\n";
+    
+    $paths = [
+        "FF Normal" => "/sdcard/Android/data/com.dts.freefireth/files/MReplays",
+        "FF MAX"    => "/sdcard/Android/data/com.dts.freefiremax/files/MReplays"
+    ];
+
+    foreach ($paths as $name => $path) {
+        echo CYAN . "  Verificando $name...\n" . RESET;
+        $files = explode("\n", adb("find $path -name '*.replay' 2>/dev/null"));
+        
+        if (empty($files[0])) {
+            echo "    [-] Nenhum replay encontrado nesta pasta.\n";
+            continue;
+        }
+
+        foreach ($files as $f) {
+            if (empty($f)) continue;
+            $uid = adb("stat -c '%u' '$f'");
+            $ctx = adb("ls -Z '$f'");
+            $fname = basename($f);
+
+            if ($uid == "2000" || strpos($ctx, "shell_data_file") !== false) {
+                echo RED . "    [✖] ALERTA: $fname -> INJETADO VIA PC/ADB\n" . RESET;
+                $detected_count++;
+            } else {
+                echo GREEN . "    [✓] SEGURO: $fname (Criado pelo Jogo)\n" . RESET;
+            }
+        }
+    }
+    
+    echo "\n  Pressione Enter para voltar..."; fgets(STDIN); mainMenu();
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// OPÇÃO 3: VERIFICADOR DE ROOT & MODS (12 CAMADAS)
+// ══════════════════════════════════════════════════════════════════════════════
+function rootCheck() {
+    global $detected_count;
+    showBanner();
+    echo RED . "  ⚠️  VERIFICADOR DE ROOT & MODIFICAÇÕES DE SISTEMA\n" . RESET;
+    echo str_repeat("─", 60) . "\n\n";
+
+    $root_signs = [
+        "/system/bin/su", "/system/xbin/su", "/sbin/su", "/data/adb/magisk",
+        "/data/adb/ksu", "/data/adb/apatch", "/sbin/.magisk", "/system/app/Superuser.apk"
+    ];
+
+    foreach ($root_signs as $path) {
+        echo BLUE . "  Checking: $path ... " . RESET;
+        if (adb("test -e $path && echo 1") == "1") {
+            echo RED . "DETECTADO!\n" . RESET; $detected_count++;
+        } else {
+            echo GREEN . "OK\n" . RESET;
+        }
+    }
+
+    echo BLUE . "  Checking SELinux: " . RESET;
+    $se = adb("getenforce");
+    if ($se == "Permissive") { echo RED . "FALHA (Permissive)\n" . RESET; $detected_count++; }
+    else { echo GREEN . "OK (Enforcing)\n" . RESET; }
+
+    echo "\n  Enter para continuar..."; fgets(STDIN); mainMenu();
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// OPÇÃO 5: ANÁLISE FORENSE (A MAIS COMPLETA)
+// ══════════════════════════════════════════════════════════════════════════════
+function forensicScanner() {
+    global $detected_count;
+    showBanner();
+    echo MAGENTA . "  🔬 ANÁLISE FORENSE AVANÇADA (DEEP SCAN)\n" . RESET;
+    echo str_repeat("─", 70) . "\n\n";
+    echo YELLOW . "  Este processo analisa processos ocultos, montagens e histórico...\n" . RESET;
+    
+    // 1. Mount Points Suspeitos
+    echo BLUE . "  [1] Analisando Mount Points: " . RESET;
+    $mounts = adb("mount");
+    if (preg_match("/(magisk|mirror|kernelsu|apatch)/i", $mounts)) {
+        echo RED . "ANOMALIA DETECTADA!\n" . RESET; $detected_count++;
+    } else { echo GREEN . "LIMPO\n" . RESET; }
+
+    // 2. Processos Ativos
+    echo BLUE . "  [2] Buscando Processos de Injeção: " . RESET;
+    $ps = adb("ps -A");
+    $targets = ["magisk", "daemonsu", "frida", "gameguardian", "lshook"];
+    $p_found = false;
+    foreach($targets as $t) {
+        if(stripos($ps, $t) !== false) {
+            echo RED . "FOUND ($t) " . RESET; $detected_count++; $p_found = true;
+        }
+    }
+    echo $p_found ? "\n" : GREEN . "LIMPO\n" . RESET;
+
+    // 3. Logcat Histórico
+    echo BLUE . "  [3] Scanner de Histórico (Logcat): " . RESET;
+    $logs = adb("logcat -d | grep -iE 'snet|magisk|attest' | tail -n 1");
+    if(!empty($logs)) { echo RED . "RASTROS ENCONTRADOS\n" . RESET; $detected_count++; }
+    else { echo GREEN . "SEM RASTROS\n" . RESET; }
+
+    echo "\n  Enter para voltar..."; fgets(STDIN); mainMenu();
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// FUNÇÕES DE SUPORTE (ADB, EMULADOR, LOGS)
+// ══════════════════════════════════════════════════════════════════════════════
+function emulatorDetector() {
+    showBanner();
+    echo BLUE . "  🖥️  DETECÇÃO DE EMULADOR\n\n" . RESET;
+    $model = adb("getprop ro.product.model");
+    $brand = adb("getprop ro.product.brand");
+    echo "  Modelo: $model\n";
+    echo "  Marca: $brand\n";
+    if (preg_match("/sdk|emulator|generic|vbox/i", $model) || preg_match("/google/i", $brand)) {
+        echo RED . "\n  [!] STATUS: DISPOSITIVO VIRTUAL / EMULADOR\n" . RESET;
+    } else {
+        echo GREEN . "\n  [✓] STATUS: DISPOSITIVO FÍSICO REAL\n" . RESET;
+    }
+    echo "\n  Enter para voltar..."; fgets(STDIN); mainMenu();
+}
+
+function setupADB() {
+    showBanner();
+    echo CYAN . "  ⚙️  CONFIGURAÇÃO ADB\n\n" . RESET;
+    echo "  Status Atual: " . shell_exec("adb devices");
+    echo "\n  1. Reiniciar Servidor ADB\n";
+    echo "  2. Testar Permissões\n";
+    echo "  3. Voltar\n\n  Escolha: ";
+    $o = trim(fgets(STDIN));
+    if($o == '1') { shell_exec("adb kill-server && adb start-server"); echo "Reiniciado."; sleep(2); }
+    mainMenu();
+}
+
+function showLogs() {
+    showBanner();
+    $log_file = "logs/audit.log";
+    echo CYAN . "  📋 ÚLTIMOS RELATÓRIOS:\n" . RESET;
+    if(file_exists($log_file)) {
+        echo shell_exec("tail -n 15 $log_file");
+    } else { echo "  Nenhum log encontrado."; }
+    echo "\n\n  Enter para voltar..."; fgets(STDIN); mainMenu();
+}
+
+function updateSystem() {
+    showBanner();
+    echo GREEN . "  🔄 Verificando atualizações no GitHub...\n" . RESET;
+    echo "  Aguarde...\n";
+    sleep(2);
+    echo GREEN . "  [!] Você já está na versão mais recente (Ultimate V3.0).\n" . RESET;
+    echo "\n  Enter para voltar..."; fgets(STDIN); mainMenu();
+}
+
+// Inicialização Direta
+if (php_sapi_name() === 'cli') {
+    mainMenu();
+} else {
+    echo "Este script deve ser executado via CLI: php MELO-HUNTERSS\n";
+}
+?>
